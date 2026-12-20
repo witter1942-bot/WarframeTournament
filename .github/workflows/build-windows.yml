@@ -1,0 +1,56 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        working-directory: WarframeTournament
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build EXE
+        working-directory: WarframeTournament
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name WarframeTournament app.py
+
+          New-Item -ItemType Directory -Force -Path dist/WarframeTournament/images, dist/WarframeTournament/saves | Out-Null
+
+          if (Test-Path images) {
+            Copy-Item images -Destination dist/WarframeTournament/images -Recurse -Force
+          }
+
+          if (Test-Path saves) {
+            Copy-Item saves -Destination dist/WarframeTournament/saves -Recurse -Force
+          }
+
+          if (Test-Path README.md) {
+            Copy-Item README.md dist/WarframeTournament/README.md
+          }
+
+          Compress-Archive -Path dist/WarframeTournament -DestinationPath dist/WarframeTournament_Windows.zip -Force
+
+      - name: Upload EXE package
+        uses: actions/upload-artifact@v4
+        with:
+          name: WarframeTournament-Windows
+          path: WarframeTournament/dist/WarframeTournament_Windows.zip
+          if-no-files-found: error
